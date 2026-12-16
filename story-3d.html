@@ -17,7 +17,7 @@ button.on{background:#fff;color:#173b4a;font-weight:700}
 button.go{background:#ff9f43;color:#3a1c00;font-size:26px;font-weight:800;padding:12px 50px}
 p,small{max-width:620px;line-height:1.5;font-size:15px;opacity:.85}
 #qrbox{background:#fff;color:#222;border-radius:16px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:6px;min-width:200px}
-#qr{min-height:170px}#qrbox small{color:#333;font-size:13px}
+#qr{min-height:170px}#qrmsg,#qrst{word-break:break-all;max-width:210px}#qrbox small{color:#333;font-size:13px}
 .seat{width:150px;border:3px solid var(--c);border-radius:16px;padding:10px 6px;background:#0005;font-size:15px;line-height:1.5}.seat b{font-size:22px;color:var(--c)}
 #game{position:fixed;inset:0}
 .pad{position:fixed;display:flex;gap:30px;align-items:center;z-index:5;touch-action:none}
@@ -41,7 +41,7 @@ p,small{max-width:620px;line-height:1.5;font-size:15px;opacity:.85}
 <div id="menu" class="screen">
   <h1>登記資料搶救站 3D</h1>
   <div class="row" style="gap:20px;align-items:flex-start">
-    <div id="qrbox"><b>📱 手機掃我加入</b><div id="qr"></div><small id="qrmsg">連線準備中…</small></div>
+    <div id="qrbox"><b>📱 手機掃我加入</b><div id="qr"></div><small id="qrmsg">連線準備中…</small><small id="qrst"></small></div>
     <div style="display:flex;flex-direction:column;gap:10px"><div class="row" id="seats"></div><small>點一下空位＝在 pad 角落操作；手機掃碼加入會自動坐進空位；點手機座位可踢出。</small></div>
   </div>
   <div class="row" id="rn"></div>
@@ -55,11 +55,12 @@ p,small{max-width:620px;line-height:1.5;font-size:15px;opacity:.85}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script>
 const $=s=>document.querySelector(s);
-const COL=['#ff6b6b','#56b6ff','#ffd23f','#5ee08a'],SROT=[0,0,180,180],CORNER=['左下角','右下角','左上角','右上角'],SECS=60,SP=5.5;
-const ICON=['🏞️','🏠','👤','📄'],NAME=['地號','建號','所有權人','謄本'],FACE=['🦫','🦊','🐰','🐱'];
-const SHELF=[[-7.4,-.8],[-7.4,1.8],[7.4,-.8],[7.4,1.8]],CX=[-4,0,4],CT=-3,FZ=-4.5,TRASH=[0,3.9];
+const COL=['#ff6b6b','#56b6ff','#ffd23f','#5ee08a','#ff9f43','#b388ff','#ff7eb6','#4dd0e1'],SROT=[0,0,180,180],CORNER=['左下角','右下角','左上角','右上角'],SECS=60,SP=5.5;
+const ICON=['🏞️','🏠','👤','📄'],NAME=['地號','建號','所有權人','謄本'],FACE=['🦫','🦊','🐰','🐱','🐻'];
+const SHELF=[[-7.4,-.8],[-7.4,1.8],[7.4,-.8],[7.4,1.8]],CX=[-5.6,-2.8,0,2.8,5.6],CT=-3,FZ=-4.5,TRASH=[0,3.9];
+const PCFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]}};
 const TOUCH=matchMedia('(pointer:coarse)').matches;
-let cfg={round:1,stream:TOUCH},run=null,ac,peer,joinUrl='',seats=[{t:TOUCH?'local':'empty'},{t:'empty'},{t:'empty'},{t:'empty'}];
+let cfg={round:1,stream:TOUCH},run=null,ac,peer,joinUrl='',seats=[{t:TOUCH?'local':'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'}];
 document.addEventListener('pointerdown',()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}});
 ['contextmenu','gesturestart','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
 const beep=(f,d=.1,ty='square')=>{if(!ac)return;const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;o.type=ty;o.frequency.value=f;v.gain.setValueAtTime(.1,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)};
@@ -80,24 +81,27 @@ function lobby(){
   stop();$('#menu').style.display='flex';$('#end').style.display='none';
   const sd=$('#seats');sd.innerHTML='';
   seats.forEach((s,i)=>{const d=document.createElement('div');d.className='seat';d.style.setProperty('--c',COL[i]);
-    d.innerHTML=`<b>P${i+1}</b><br>${s.t==='phone'?'📱 手機已加入<br><small>點一下踢出</small>':s.t==='local'?'🖐 pad'+CORNER[i]+'<br><small>點一下取消</small>':'空位<br><small>點一下坐'+CORNER[i]+'</small>'}`;
-    d.onclick=()=>{if(s.t==='phone'){if(confirm('把 P'+(i+1)+' 的手機踢出？')){try{s.c.send({msg:'你已被移出，需要的話請重新掃描'});setTimeout(()=>{try{s.c.close()}catch(e){}},300)}catch(e){}seats[i]={t:'empty'};lobby()}return}seats[i]={t:s.t==='local'?'empty':'local'};lobby()};sd.appendChild(d)});
+    d.innerHTML=`<b>P${i+1}</b><br>${s.t==='phone'?'📱 手機已加入<br><small>點一下踢出</small>':s.t==='local'?'🖐 pad'+CORNER[i]+'<br><small>點一下取消</small>':(i<4?'空位<br><small>點一下坐'+CORNER[i]+'</small>':'空位<br><small>手機掃碼加入</small>')}`;
+    d.onclick=()=>{if(s.t==='phone'){if(confirm('把 P'+(i+1)+' 的手機踢出？')){try{s.c.send({msg:'你已被移出，需要的話請重新掃描'});setTimeout(()=>{try{s.c.close()}catch(e){}},300)}catch(e){}seats[i]={t:'empty'};lobby()}return}if(i>3)return;seats[i]={t:s.t==='local'?'empty':'local'};lobby()};sd.appendChild(d)});
   const rn=$('#rn');rn.innerHTML='';[1,2,3,4,5].forEach(v=>{const b=document.createElement('button');b.textContent='回合 '+v;b.className=cfg.round===v?'on':'';b.onclick=()=>{cfg.round=v;lobby()};rn.appendChild(b)});const sb=document.createElement('button');sb.textContent='📺 手機同步畫面：'+(cfg.stream?'開':'關');sb.onclick=()=>{cfg.stream=!cfg.stream;lobby()};rn.appendChild(sb);
   tell({state:'lobby'});
 }
 function net(){
   if(!window.Peer){$('#qrmsg').textContent='無法載入連線功能，仍可在 pad 四角遊玩';return}
-  peer=new Peer();
+  if(location.protocol==='file:'||/^(localhost|127\.)/.test(location.hostname))$('#qrmsg').textContent='⚠️ 目前網址是本機，手機連不到。請改用 GitHub Pages 的網址開啟。';
+  peer=new Peer(PCFG);
+  peer.on('disconnected',()=>{$('#qrst').textContent='與連線服務中斷，重新連線中…';try{peer.reconnect()}catch(e){}});
   peer.on('error',e=>{$('#qrmsg').textContent='連線服務暫時不可用（'+e.type+'）'});
   peer.on('open',id=>{joinUrl=location.origin+location.pathname+'?join='+id;$('#qr').innerHTML='';
     try{new QRCode($('#qr'),{text:joinUrl,width:170,height:170})}catch(e){}
-    $('#qrmsg').textContent='同一個 QR 全隊通用';});
+    $('#qrmsg').textContent='全隊同一個 QR。掃不到可在手機輸入：'+joinUrl;$('#qrst').textContent='等待手機連線…';});
   peer.on('connection',c=>{
+    $('#qrst').textContent='收到連線請求…';c.on('error',e=>{$('#qrst').textContent='連線錯誤：'+e.type});
     c.on('open',()=>{
       const i=seats.findIndex(s=>s.t==='empty');
       if(i<0){c.send({msg:'座位已滿'});return setTimeout(()=>c.close(),500)}
       if(run&&!run.over){c.send({msg:'遊戲進行中，下一局請重新掃描'});return setTimeout(()=>c.close(),500)}
-      seats[i]={t:'phone',c,v:{x:0,y:0},rot:0};c.send({seat:i,col:COL[i],state:'lobby'});lobby();
+      $('#qrst').textContent='✅ P'+(i+1)+' 已連上';seats[i]={t:'phone',c,v:{x:0,y:0},rot:0};c.send({seat:i,col:COL[i],state:'lobby'});lobby();
       c.on('data',d=>{const s=seats[i];if(!s||s.c!==c)return;if(d.v){s.v=d.v;s.rot=d.rot||0}if(d.a&&run&&!run.over)run.act(i)});
       c.on('close',()=>{if(seats[i]&&seats[i].c===c){seats[i]={t:'empty'};if(!run)lobby()}});
     });
@@ -115,10 +119,13 @@ function phoneMode(id){
   const ab=document.createElement('div');ab.className='b act';ab.innerHTML='🤝<small>撿取／放下</small>';bindBtn(ab,()=>{send({a:1});if(navigator.vibrate)navigator.vibrate(20)});bot.appendChild(ab);
   const rb=$('#rt'),AR=['⬆️','➡️','⬇️','⬅️'],lab=()=>rb.textContent='▲＝pad的'+AR[rot/90];lab();
   rb.onclick=()=>{rot=(rot+90)%360;lab();sk()};
-  const p=new Peer();
-  p.on('error',e=>{$('#who').textContent='連線失敗：'+e.type});
+  const p=new Peer(PCFG);
+  p.on('error',e=>{$('#who').textContent=e.type==='peer-unavailable'?'找不到主畫面：主畫面網頁可能重新整理過，請重新掃碼':'連線失敗：'+e.type});
   p.on('call',call=>{call.answer();call.on('stream',st=>{const v=$('#v');v.srcObject=st;v.style.display='block';v.play&&v.play().catch(()=>{})});call.on('close',()=>{$('#v').style.display='none'})});
   p.on('open',()=>{conn=p.connect(id,{reliable:true});
+    const to=setTimeout(()=>{if(!conn.open)$('#who').textContent='連線逾時：請確認主畫面還開著。學校或公司網路可能擋住連線，可改用手機熱點試試'},15000);
+    conn.on('open',()=>{clearTimeout(to);$('#who').textContent='已連上，等待座位…'});
+    conn.on('error',e=>{$('#who').textContent='連線錯誤：'+e.type});
     conn.on('data',d=>{
       if(d.msg)$('#who').textContent=d.msg;
       if(d.seat!=null){$('#who').textContent='你是 P'+(d.seat+1);ph.style.setProperty('--c',d.col);ph.querySelectorAll('.pad,.act').forEach(e=>e.style.setProperty('--c',d.col));ph.style.borderTop='10px solid '+d.col}
@@ -183,7 +190,7 @@ function play(){
     const nose=new THREE.Mesh(new THREE.ConeGeometry(.12,.3,8),m);nose.rotation.x=Math.PI/2;nose.position.set(0,1.3,.5);
     const sh=new THREE.Mesh(new THREE.CircleGeometry(.65,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.25}));sh.rotation.x=-Math.PI/2;sh.position.y=.03;
     const tag=spr(cv(128,64,x=>{x.fillStyle=COL[id];x.fillRect(0,0,128,64);x.fillStyle='#222';x.font='bold 44px sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText('P'+(id+1),64,34)}),.8,.4);tag.position.y=2.1;
-    g.add(body,head,nose,sh,tag);g.position.set((j-(n-1)/2)*2.4,0,3);sc.add(g);
+    g.add(body,head,nose,sh,tag);g.position.set((j-(n-1)/2)*Math.min(2.4,10/n),0,3);sc.add(g);
     return{id,g,hold:-1,h:null,v:{x:0,y:0}};
   });
   const G=run={r,over:false,fit,raf:0,score:0,combo:0,left:SECS,made:0,floor:[],act:i=>{const q=P.find(q=>q.id===i);q&&act(q)}};
@@ -242,7 +249,7 @@ function play(){
     slots.forEach((sl,i)=>{
       if(sl.on){sl.t-=dt;sl.f.position.y=1.2+Math.abs(Math.sin(now/300+i))*.12;
         if(sl.t<=0){sl.on=false;sl.b.visible=false;sl.cool=1.5;G.combo=0;G.score=Math.max(0,G.score-1);pop('🔨 拍賣槌落下！','#ff6b6b');beep(100,.3,'sawtooth')}}
-      else{sl.cool-=dt;if(sl.cool<=0&&i<Math.min(3,n+1)){
+      else{sl.cool-=dt;if(sl.cool<=0&&i<(n<=1?2:n<=4?3:n<=6?4:5)){
         const len=G.made>=4?3:2,pool=[0,1,2,3],it=[];for(let k=0;k<len;k++)it.push(pool.splice(Math.floor(rnd()*pool.length),1)[0]);
         Object.assign(sl,{on:true,items:it,got:it.map(()=>false),max:22+len*6});sl.t=sl.max;sl.b.visible=true;drawB(sl)}}
       sl.f.visible=sl.on;
