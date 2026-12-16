@@ -39,7 +39,7 @@ p,small{max-width:620px;line-height:1.5;font-size:15px;opacity:.85}
 </head>
 <body>
 <div id="menu" class="screen">
-  <h1>登記資料搶救站 3D</h1>
+  <h1 id="ttl">登記資料搶救站 3D</h1>
   <div class="row" style="gap:20px;align-items:flex-start">
     <div id="qrbox"><b>📱 手機掃我加入</b><div id="qr"></div><small id="qrmsg">連線準備中…</small><small id="qrst"></small></div>
     <div style="display:flex;flex-direction:column;gap:10px"><div class="row" id="seats"></div><small>點一下空位＝在 pad 角落操作；手機掃碼加入會自動坐進空位；點手機座位可踢出。</small></div>
@@ -60,7 +60,7 @@ const ICON=['🏞️','🏠','👤','📄'],NAME=['地號','建號','所有權�
 const SHELF=[[-7.4,-.8],[-7.4,1.8],[7.4,-.8],[7.4,1.8]],CX=[-5.6,-2.8,0,2.8,5.6],CT=-3,FZ=-4.5,TRASH=[0,3.9];
 const PCFG={config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}]}};
 const TOUCH=matchMedia('(pointer:coarse)').matches;
-let cfg={round:1,stream:TOUCH},run=null,ac,peer,joinUrl='',seats=[{t:TOUCH?'local':'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'}];
+let cfg={round:1,stream:TOUCH,egg:false},run=null,ac,peer,joinUrl='',seats=[{t:TOUCH?'local':'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'},{t:'empty'}];
 document.addEventListener('pointerdown',()=>{try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume()}catch(e){}});
 ['contextmenu','gesturestart','dblclick'].forEach(t=>document.addEventListener(t,e=>e.preventDefault()));
 const beep=(f,d=.1,ty='square')=>{if(!ac)return;const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime;o.type=ty;o.frequency.value=f;v.gain.setValueAtTime(.1,t);v.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(v).connect(ac.destination);o.start(t);o.stop(t+d)};
@@ -80,10 +80,10 @@ if(new URLSearchParams(location.search).get('join'))phoneMode(new URLSearchParam
 function lobby(){
   stop();$('#menu').style.display='flex';$('#end').style.display='none';
   const sd=$('#seats');sd.innerHTML='';
-  seats.forEach((s,i)=>{const d=document.createElement('div');d.className='seat';d.style.setProperty('--c',COL[i]);
+  seats.forEach((s,i)=>{if(i>=(cfg.egg?8:4))return;const d=document.createElement('div');d.className='seat';d.style.setProperty('--c',COL[i]);
     d.innerHTML=`<b>P${i+1}</b><br>${s.t==='phone'?'📱 手機已加入<br><small>點一下踢出</small>':s.t==='local'?'🖐 pad'+CORNER[i]+'<br><small>點一下取消</small>':(i<4?'空位<br><small>點一下坐'+CORNER[i]+'</small>':'空位<br><small>手機掃碼加入</small>')}`;
     d.onclick=()=>{if(s.t==='phone'){if(confirm('把 P'+(i+1)+' 的手機踢出？')){try{s.c.send({msg:'你已被移出，需要的話請重新掃描'});setTimeout(()=>{try{s.c.close()}catch(e){}},300)}catch(e){}seats[i]={t:'empty'};lobby()}return}if(i>3)return;seats[i]={t:s.t==='local'?'empty':'local'};lobby()};sd.appendChild(d)});
-  const rn=$('#rn');rn.innerHTML='';[1,2,3,4,5].forEach(v=>{const b=document.createElement('button');b.textContent='回合 '+v;b.className=cfg.round===v?'on':'';b.onclick=()=>{cfg.round=v;lobby()};rn.appendChild(b)});const sb=document.createElement('button');sb.textContent='📺 手機同步畫面：'+(cfg.stream?'開':'關');sb.onclick=()=>{cfg.stream=!cfg.stream;lobby()};rn.appendChild(sb);
+  const rn=$('#rn');rn.innerHTML='';[1,2,3,4,5].forEach(v=>{const b=document.createElement('button');b.textContent='回合 '+v;b.className=cfg.round===v?'on':'';b.onclick=()=>{cfg.round=v;lobby()};rn.appendChild(b)});const sb=document.createElement('button');sb.textContent='📺 手機同步畫面：'+(cfg.stream?'開':'關');sb.onclick=()=>{cfg.stream=!cfg.stream;lobby()};rn.appendChild(sb);if(cfg.egg){const e=document.createElement('b');e.textContent='🎁 彩蛋模式：最多8人・90秒';rn.appendChild(e)}
   tell({state:'lobby'});
 }
 function net(){
@@ -98,7 +98,7 @@ function net(){
   peer.on('connection',c=>{
     $('#qrst').textContent='收到連線請求…';c.on('error',e=>{$('#qrst').textContent='連線錯誤：'+e.type});
     c.on('open',()=>{
-      const i=seats.findIndex(s=>s.t==='empty');
+      const i=seats.findIndex((s,k)=>s.t==='empty'&&k<(cfg.egg?8:4));
       if(i<0){c.send({msg:'座位已滿'});return setTimeout(()=>c.close(),500)}
       if(run&&!run.over){c.send({msg:'遊戲進行中，下一局請重新掃描'});return setTimeout(()=>c.close(),500)}
       $('#qrst').textContent='✅ P'+(i+1)+' 已連上';seats[i]={t:'phone',c,v:{x:0,y:0},rot:0};c.send({seat:i,col:COL[i],state:'lobby'});lobby();
@@ -107,7 +107,10 @@ function net(){
     });
   });
 }
-$('#go').onclick=()=>play();$('#again').onclick=()=>play();$('#back').onclick=lobby;
+if($('#go')){$('#go').onclick=()=>play();$('#again').onclick=()=>play();$('#back').onclick=lobby;
+  let tc=0,tt;$('#ttl').onclick=()=>{clearTimeout(tt);tt=setTimeout(()=>tc=0,1500);if(++tc<5)return;tc=0;
+    if(cfg.egg&&seats.slice(4).some(s=>s.t!=='empty')){alert('請先踢出 5–8 號座位的手機，才能關閉彩蛋');return}
+    cfg.egg=!cfg.egg;lobby()}}
 
 /* ===== 手機控制器 ===== */
 function phoneMode(id){
@@ -193,7 +196,7 @@ function play(){
     g.add(body,head,nose,sh,tag);g.position.set((j-(n-1)/2)*Math.min(2.4,10/n),0,3);sc.add(g);
     return{id,g,hold:-1,h:null,v:{x:0,y:0}};
   });
-  const G=run={r,over:false,fit,raf:0,score:0,combo:0,left:SECS,made:0,floor:[],act:i=>{const q=P.find(q=>q.id===i);q&&act(q)}};
+  const G=run={r,over:false,fit,raf:0,score:0,combo:0,left:cfg.egg?90:SECS,made:0,floor:[],act:i=>{const q=P.find(q=>q.id===i);q&&act(q)}};
   const setHold=(q,t)=>{if(q.h){q.g.remove(q.h);q.h=null}q.hold=t;if(t>=0){q.h=item(t);q.h.scale.set(1.2,1.2,1);q.h.position.y=2.9;q.g.add(q.h)}};
   const near=(q,sl)=>Math.abs(q.g.position.x-sl.x)<2.2&&q.g.position.z<-.8;
   const hud=document.createElement('div');hud.id='hud';document.body.appendChild(hud);
@@ -224,7 +227,7 @@ function play(){
     const jy=document.createElement('div');jy.className='joy';d.appendChild(jy);joystick(jy,v=>q.v=v,q.id>1);
     const ab=document.createElement('div');ab.className='b act';ab.innerHTML='🤝<small>撿取／放下</small>';bindBtn(ab,()=>!G.over&&act(q));d.appendChild(ab);
   });
-  tell({state:'play'});
+  tell({state:'play'});if(cfg.egg)setTimeout(()=>pop('🎁 全員大合作！','#ffd23f'),300);
   let mc=null,mx=null,fc=0;G.calls=[];
   try{if(peer&&cfg.stream&&HTMLCanvasElement.prototype.captureStream){
     mc=document.createElement('canvas');mc.width=640;mc.height=Math.round(640*innerHeight/innerWidth);
@@ -258,7 +261,7 @@ function play(){
     acc2+=dt;if(acc2>.5){acc2=0;tell({hud:[Math.max(0,Math.ceil(G.left)),G.score]})}
     hud.innerHTML=`⏱ ${Math.max(0,Math.ceil(G.left))}　⭐ ${G.score}　🔥 ${G.combo}`;
     r.render(sc,cam);if(mx&&++fc%3===0)try{mx.drawImage(r.domElement,0,0,mc.width,mc.height)}catch(e){}
-    if(G.left<=0){G.over=true;cancelAnimationFrame(G.raf);$('#sc').textContent=`${G.score} 分（還原 ${G.made} 份）`;$('#end').style.display='flex';tell({state:'end',score:G.score})}
+    if(G.left<=0){G.over=true;cancelAnimationFrame(G.raf);$('#sc').textContent=`${cfg.egg?'🎁 ':''}${G.score} 分（還原 ${G.made} 份）`;$('#end').style.display='flex';tell({state:'end',score:G.score})}
   };
   G.raf=requestAnimationFrame(loop);
 }
